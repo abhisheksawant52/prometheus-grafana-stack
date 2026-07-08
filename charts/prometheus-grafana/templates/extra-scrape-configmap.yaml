@@ -1,0 +1,12 @@
+{{- if .Values.extraScrapeConfigs.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "prometheus-grafana.fullname" . }}-extra-scrape
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "prometheus-grafana.labels" . | nindent 4 }}
+data:
+  extra-scrape-configs.yaml: |
+    {{- toYaml .Values.extraScrapeConfigs.jobs | nindent 4 }}
+{{- end }}

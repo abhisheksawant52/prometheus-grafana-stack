@@ -1,0 +1,72 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 39,
+  "tags": ["slo", "api", "prometheus-grafana-stack"],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "datasource": "Prometheus",
+        "hide": 0,
+        "label": "Job",
+        "name": "job",
+        "query": "label_values(http_requests_total, job)",
+        "refresh": 2,
+        "type": "query"
+      }
+    ]
+  },
+  "time": { "from": "now-24h", "to": "now" },
+  "timezone": "",
+  "title": "API SLO",
+  "uid": "api-slo",
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Availability (non-5xx ratio)",
+      "type": "stat",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1 - (sum(rate(http_requests_total{job=~\"$job\", code=~\"5..\"}[5m])) / sum(rate(http_requests_total{job=~\"$job\"}[5m])))"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Error Ratio (5xx)",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 8, "w": 16, "x": 8, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "percentunit" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "job:request_errors:ratio_rate5m{job=~\"$job\"}",
+          "legendFormat": "{{job}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Request Latency p99",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "job:request_latency_seconds:p99_5m{job=~\"$job\"}",
+          "legendFormat": "p99 {{job}}"
+        }
+      ]
+    }
+  ]
+}

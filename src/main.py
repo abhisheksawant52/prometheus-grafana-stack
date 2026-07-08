@@ -1,1 +1,0 @@
-print("prometheus-grafana-stack")

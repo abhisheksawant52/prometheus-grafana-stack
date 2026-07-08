@@ -1,0 +1,49 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: slo-rules
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: prometheus-grafana-stack
+    role: alert-rules
+    release: prometheus-grafana
+spec:
+  groups:
+    - name: slo.recording
+      rules:
+        - record: job:request_errors:ratio_rate5m
+          expr: |
+            sum by (job) (rate(http_requests_total{code=~"5.."}[5m]))
+              /
+            sum by (job) (rate(http_requests_total[5m]))
+        - record: job:request_latency_seconds:p99_5m
+          expr: |
+            histogram_quantile(0.99,
+              sum by (job, le) (rate(http_request_duration_seconds_bucket[5m]))
+            )
+
+    - name: slo.alerts
+      rules:
+        - alert: HighErrorBudgetBurn
+          expr: job:request_errors:ratio_rate5m > 0.05
+          for: 10m
+          labels:
+            severity: critical
+            slo: availability
+          annotations:
+            summary: Error budget burning too fast
+            description: >-
+              Job {{ $labels.job }} is serving more than 5% 5xx responses over
+              the last 5 minutes (current: {{ $value | printf "%.2f" }}).
+
+        - alert: HighRequestLatencyP99
+          expr: job:request_latency_seconds:p99_5m > 1
+          for: 10m
+          labels:
+            severity: warning
+            slo: latency
+          annotations:
+            summary: p99 request latency above 1s
+            description: >-
+              Job {{ $labels.job }} p99 request latency has exceeded 1 second
+              for 10 minutes (current: {{ $value | printf "%.3f" }}s).

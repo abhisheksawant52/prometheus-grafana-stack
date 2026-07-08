@@ -1,0 +1,31 @@
+{{ include "prometheus-grafana.fullname" . }} has been deployed.
+
+Release:   {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+Chart:     {{ include "prometheus-grafana.chart" . }}
+
+{{ if .Values.prometheus.enabled -}}
+Prometheus is enabled (retention: {{ .Values.prometheus.server.retention }}).
+  Port-forward the server:
+    kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }}-prometheus-server 9090:80
+{{- else -}}
+Prometheus is DISABLED for this release.
+{{- end }}
+
+{{ if .Values.grafana.enabled -}}
+Grafana is enabled.
+  Port-forward the UI:
+    kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }}-grafana 3000:80
+
+  Admin credentials are read from the existing Secret
+  "{{ .Values.grafana.admin.existingSecret }}". Create it before install:
+    kubectl -n {{ .Release.Namespace }} create secret generic {{ .Values.grafana.admin.existingSecret }} \
+      --from-literal={{ .Values.grafana.admin.userKey }}=admin \
+      --from-literal={{ .Values.grafana.admin.passwordKey }}='<strong-password>'
+{{- else -}}
+Grafana is DISABLED for this release.
+{{- end }}
+
+Next steps:
+  - Review alerting rules under prometheus/rules/
+  - Import dashboards from grafana/dashboards/

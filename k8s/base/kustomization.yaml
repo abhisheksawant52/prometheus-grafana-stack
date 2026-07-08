@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - prometheus-serviceaccount.yaml
+  - grafana-configmap-dashboards.yaml
+  - networkpolicy.yaml
+  - blackbox-exporter.yaml
+
+commonLabels:
+  app.kubernetes.io/part-of: prometheus-grafana-stack

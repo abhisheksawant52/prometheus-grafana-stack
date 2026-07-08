@@ -1,0 +1,115 @@
+# Default values for the prometheus-grafana umbrella chart.
+# These are sane, production-leaning defaults. Override per environment with
+# values-dev.yaml or values-prod.yaml.
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Namespace label applied to first-party resources rendered by this chart.
+namespace: monitoring
+
+# Common labels merged onto first-party resources.
+commonLabels:
+  app.kubernetes.io/part-of: prometheus-grafana-stack
+  monitoring.stack/managed-by: helm
+
+# ---------------------------------------------------------------------------
+# Prometheus (prometheus-community/prometheus) subchart overrides
+# ---------------------------------------------------------------------------
+prometheus:
+  enabled: true
+  server:
+    retention: "15d"
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: "1"
+        memory: 2Gi
+    persistentVolume:
+      enabled: true
+      size: 20Gi
+      storageClass: ""
+    global:
+      scrape_interval: 30s
+      scrape_timeout: 10s
+      evaluation_interval: 30s
+    ingress:
+      enabled: false
+      ingressClassName: nginx
+      hosts:
+        - prometheus.example.com
+  alertmanager:
+    enabled: true
+    persistence:
+      size: 2Gi
+  # Additional scrape configs live in the first-party extra-scrape ConfigMap
+  # (see templates/extra-scrape-configmap.yaml) and can be wired in via
+  # extraScrapeConfigs below if desired.
+  serverFiles:
+    prometheus.yml:
+      rule_files:
+        - /etc/config/recording_rules.yml
+        - /etc/config/alerting_rules.yml
+
+# ---------------------------------------------------------------------------
+# Grafana (grafana/grafana) subchart overrides
+# ---------------------------------------------------------------------------
+grafana:
+  enabled: true
+  replicas: 1
+  # Admin credentials are sourced from an existing Secret rather than plaintext.
+  # Create it with:
+  #   kubectl -n monitoring create secret generic grafana-admin \
+  #     --from-literal=admin-user=admin \
+  #     --from-literal=admin-password='<strong-password>'
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  persistence:
+    enabled: true
+    size: 5Gi
+    storageClassName: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  ingress:
+    enabled: false
+    ingressClassName: nginx
+    hosts:
+      - grafana.example.com
+  # Point Grafana at the in-cluster Prometheus service by default.
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          url: http://prometheus-grafana-prometheus-server.monitoring.svc.cluster.local
+          access: proxy
+          isDefault: true
+  # ServiceMonitor for scraping Grafana itself (requires Prometheus Operator CRDs;
+  # harmless when disabled).
+  serviceMonitor:
+    enabled: false
+
+# ---------------------------------------------------------------------------
+# First-party extras rendered directly by this chart
+# ---------------------------------------------------------------------------
+extraScrapeConfigs:
+  enabled: true
+  # Jobs merged into the extra-scrape ConfigMap.
+  jobs:
+    - job_name: blackbox-http
+      metrics_path: /probe
+      params:
+        module: [http_2xx]
+      static_configs:
+        - targets:
+            - https://example.com

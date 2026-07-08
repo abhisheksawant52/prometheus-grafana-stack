@@ -1,0 +1,70 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: node-rules
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: prometheus-grafana-stack
+    role: alert-rules
+    release: prometheus-grafana
+spec:
+  groups:
+    - name: node-exporter
+      rules:
+        - alert: NodeHighCpuLoad
+          expr: |
+            100 - (avg by (instance) (
+              rate(node_cpu_seconds_total{mode="idle"}[5m])
+            ) * 100) > 85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: High CPU utilization on node
+            description: >-
+              CPU utilization on {{ $labels.instance }} has been above 85% for
+              10 minutes (current value: {{ $value | printf "%.1f" }}%).
+
+        - alert: NodeHighMemoryUsage
+          expr: |
+            (1 - (
+              node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes
+            )) * 100 > 90
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: High memory usage on node
+            description: >-
+              Memory usage on {{ $labels.instance }} is above 90%
+              (current value: {{ $value | printf "%.1f" }}%).
+
+        - alert: NodeDiskSpaceLow
+          expr: |
+            (
+              node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"}
+                / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}
+            ) * 100 < 10
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: Low disk space on node filesystem
+            description: >-
+              Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} has
+              less than 10% free space remaining.
+
+        - alert: NodeFilesystemWillFillIn24h
+          expr: |
+            predict_linear(
+              node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"}[6h], 24 * 3600
+            ) < 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: Filesystem predicted to fill within 24 hours
+            description: >-
+              Based on recent growth, {{ $labels.mountpoint }} on
+              {{ $labels.instance }} is predicted to run out of space within 24
+              hours.
